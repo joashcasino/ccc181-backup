@@ -1,0 +1,17 @@
+$kind: collection
+description: Tests for the KopyaQ REST API (Week 6). Run it top to bottom with the Collection Runner on a freshly seeded database. See docs/api.md.
+variables:
+  base_url: http://127.0.0.1:5000
+  run_id: ""
+  service_id: ""
+  ticket_id: ""
+  called_id: ""
+  paper_size_id: ""
+scripts:
+  - type: http:beforeRequest
+    code: |-
+      // A new email on every run, so Join the queue works more than once
+      if (!pm.collectionVariables.get("run_id") || pm.info.iteration === 0 && pm.info.requestName === "01 GET List services") {
+        pm.collectionVariables.set("run_id", Date.now());
+      }
+    language: text/javascript

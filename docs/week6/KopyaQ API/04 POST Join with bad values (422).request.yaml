@@ -1,0 +1,30 @@
+$kind: http-request
+url: "{{base_url}}/api/v1/tickets"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "  ",
+      "email": "kyla-at-msuiit",
+      "service_id": 99999,
+      "pages": 0,
+      "is_rush": "yes"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("status is 422", () => pm.response.to.have.status(422));
+      pm.test("error is JSON in the one error format", () => {
+        const body = pm.response.json();
+        pm.expect(body.status).to.eql(422);
+        pm.expect(body.title).to.be.a("string");
+      });
+      pm.test("names every bad field", () => {
+        const errors = pm.response.json().errors;
+        pm.expect(errors).to.have.all.keys("name", "email", "service_id", "pages", "is_rush");
+      });
+    language: text/javascript
+order: 4000

@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from werkzeug.exceptions import HTTPException
 
 from models import PaperSize, Service, Ticket, User, db
-from queries import call_next, call_ticket, queue_position
+from queries import call_next, call_ticket, queue_full, queue_position
 
 api = Blueprint("api", __name__, url_prefix="/api/v1")
 
@@ -158,6 +158,9 @@ def create_ticket():
     errors = validate_ticket(data)
     if errors:
         return problem(422, "Invalid ticket.", errors)
+    if queue_full(data["service_id"]):
+        db.session.rollback()
+        return problem(409, "This service's line is full. Try again later.")
     email = data["email"].strip().lower()
     user = db.session.scalar(db.select(User).filter_by(email=email))
     if user is None:

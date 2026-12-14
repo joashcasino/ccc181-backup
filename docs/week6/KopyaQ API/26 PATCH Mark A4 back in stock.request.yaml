@@ -1,0 +1,18 @@
+$kind: http-request
+url: "{{base_url}}/api/v1/paper-sizes/{{paper_size_id}}"
+method: PATCH
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "in_stock": true
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("status is 200", () => pm.response.to.have.status(200));
+      pm.test("is in stock", () => pm.expect(pm.response.json().in_stock).to.eql(true));
+    language: text/javascript
+order: 26000

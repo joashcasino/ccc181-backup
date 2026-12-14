@@ -1,0 +1,17 @@
+$kind: http-request
+description: "Run on a freshly seeded database: then the ticket we created is the oldest one waiting."
+url: "{{base_url}}/api/v1/services/{{service_id}}/call-next"
+method: POST
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("status is 200", () => pm.response.to.have.status(200));
+      pm.test("calls the oldest waiting ticket for that service", () => {
+        const body = pm.response.json();
+        pm.expect(body.status).to.eql("called");
+        pm.expect(body.service_id).to.eql(Number(pm.collectionVariables.get("service_id")));
+        pm.expect(body.called_at).to.be.a("string");
+        pm.collectionVariables.set("called_id", body.id);
+      });
+    language: text/javascript
+order: 11000

@@ -1,0 +1,22 @@
+$kind: http-request
+url: "{{base_url}}/api/v1/tickets/{{ticket_id}}"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "status": "served"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("status is 405", () => pm.response.to.have.status(405));
+      pm.test("error is JSON in the one error format", () => {
+        const body = pm.response.json();
+        pm.expect(body.status).to.eql(405);
+        pm.expect(body.title).to.be.a("string");
+      });
+    language: text/javascript
+order: 19000

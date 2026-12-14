@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{base_url}}/api/v1/services/{{service_id}}/call-next"
+method: POST
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("status is 409", () => pm.response.to.have.status(409));
+      pm.test("error is JSON in the one error format", () => {
+        const body = pm.response.json();
+        pm.expect(body.status).to.eql(409);
+        pm.expect(body.title).to.be.a("string");
+      });
+      pm.test("says the counter is busy", () => pm.expect(pm.response.json().title).to.include("counter"));
+    language: text/javascript
+order: 12000

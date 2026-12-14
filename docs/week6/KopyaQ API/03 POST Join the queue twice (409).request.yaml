@@ -1,0 +1,26 @@
+$kind: http-request
+description: The same email already has an active ticket for this service (uq_tickets_one_active).
+url: "{{base_url}}/api/v1/tickets"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "Kyla",
+      "email": "kyla.{{run_id}}@g.msuiit.edu.ph",
+      "service_id": {{service_id}},
+      "pages": 4
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("status is 409", () => pm.response.to.have.status(409));
+      pm.test("error is JSON in the one error format", () => {
+        const body = pm.response.json();
+        pm.expect(body.status).to.eql(409);
+        pm.expect(body.title).to.be.a("string");
+      });
+    language: text/javascript
+order: 3000

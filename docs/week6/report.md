@@ -10,7 +10,7 @@
 | **Student ID** | 2023-0857 |
 | **Section** | CS3A |
 | **Date** | December 7, 2026 |
-| **Pull requests** | [#13](https://github.com/joashcasino/ccc181/pull/13) (the code) and [#14](https://github.com/joashcasino/ccc181/pull/14) (my own measurements and screenshots) |
+| **Pull request** | [#13](https://github.com/joashcasino/ccc181/pull/13) |
 
 ## 2. Plan
 
@@ -81,14 +81,14 @@ From [`queries.md`](queries.md), section 8. Five tickets today: three for Photoc
 
 Details and full output in [`concurrency.md`](concurrency.md).
 
-- **Two terminals with `FOR UPDATE`:** the second terminal waited, with no result, until the first one committed, then got the **same** ticket.
+- **Two terminals with `FOR UPDATE`:** the second terminal waited about 3 seconds for the first to commit, then got the **same** ticket.
 - **With `FOR UPDATE SKIP LOCKED`:** the second terminal did not wait and got the **next** ticket.
-- **The race in my own setting:** KopyaQ serves one student per service at the counter. With `SKIP LOCKED` alone, 10 simultaneous Call next presses for Photocopy called **three** students to one photocopier. Locking the service row first (`FOR NO KEY UPDATE`) makes Call next for one service run one at a time: the same test now calls one student, and the other nine get "still at the counter". Joining is never blocked by this lock.
-- **Double-tap on Join:** prevented by the partial UNIQUE index `uq_tickets_one_active`; the API answers 409.
 
 ![FOR UPDATE: the second terminal waits](screenshots/lock-for-update.png)
 
 ![FOR UPDATE SKIP LOCKED: the second terminal gets ticket 2](screenshots/lock-skip-locked.png)
+- **The race in my own setting:** KopyaQ serves one student per service at the counter. With `SKIP LOCKED` alone, 10 simultaneous Call next presses for Photocopy called **three** students to one photocopier. Locking the service row first (`FOR NO KEY UPDATE`) makes Call next for one service run one at a time: the same test now calls one student, and the other nine get "still at the counter". Joining is never blocked by this lock.
+- **Double-tap on Join:** prevented by the partial UNIQUE index `uq_tickets_one_active`; the API answers 409.
 
 ## 6. Performance
 
@@ -129,7 +129,7 @@ The Postman collection [`kopyaq.postman_collection.json`](kopyaq.postman_collect
 
 ## 9. Reflection
 
-What was hardest. Writing the queries went quickly because I used Claude to draft them, so the real work for me was running everything on my own machine and understanding why it broke. My first flask db upgrade hung with no error. I learned it was waiting for a lock: a psql session I had left inside BEGIN was still holding rows in tickets, and even closing the terminal did not end that transaction. I had to find it in pg_stat_activity and end it. That made Part 5 click for me: a lock lasts until COMMIT, not until you stop looking at it. In the two-terminal test I also kept getting confusing results until I noticed I was running both tests in the same session, and a transaction never blocks itself. Other small things also cost time: running db upgrade before the database was healthy, Postman converting my collection into its own folder format, and PowerShell garbling Newman's output. The biggest lesson is that a query or test is only finished when I can run it again from a clean database and explain what it does.
+What was hardest. Writing the queries went quickly because I used Claude to draft them, so the real work for me was running everything on my own machine and understanding why it broke. My first flask db upgrade hung with no error. I learned it was waiting for a lock: a psql session I had left inside BEGIN was still holding rows in tickets, and even closing the terminal did not end that transaction. I had to find it in pg_stat_activity and end it. That made Part 5 click for me: a lock lasts until COMMIT, not until you stop looking at it. In the two-terminal test I also kept getting confusing results until I noticed I was running both tests in the same session, and a transaction never blocks itself. Other small things also cost time: running db upgrade before the database was healthy, Postman converting my collection into its own folder format, and PowerShell garbling Newman's output. The biggest lesson is that a queryonly finished when I can run it again from a clean database and explain what it does.
 
 What I would change in the API before the Flutter app. The ticket list calls queue_position once per ticket, which is another N+1 pattern. I would compute every position in one query with the window function, because the Flutter app will poll this endpoint often. I would also make the base URL configurable in the app, since an Android emulator reaches my laptop at 10.0.2.2, not 127.0.0.1. Finally, the staff endpoints (call next, serve, delete, paper stock) are open to anyone right now. Before a real app uses them, they need the staff login planned for Week 11 (FR-17).
 

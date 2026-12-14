@@ -27,7 +27,7 @@ WAITING_LIST = text("""
     JOIN services s ON s.id = t.service_id
     WHERE t.status IN ('waiting', 'called')
       AND (CAST(:service_id AS integer) IS NULL OR t.service_id = :service_id)
-    ORDER BY t.created_at, t.id
+    ORDER BY t.is_rush DESC, t.created_at, t.id
 """)
 
 
@@ -41,7 +41,7 @@ def waiting_list(service_id=None):
 POSITION = text("""
     WITH line AS (
         SELECT id,
-               ROW_NUMBER() OVER (PARTITION BY service_id ORDER BY created_at, id) AS position,
+               ROW_NUMBER() OVER (PARTITION BY service_id ORDER BY is_rush DESC, created_at, id) AS position,
                COUNT(*)     OVER (PARTITION BY service_id)                         AS in_line
         FROM tickets
         WHERE status = 'waiting'
@@ -172,6 +172,19 @@ def counter_busy(service_id):
     return db.session.scalar(stmt) is not None
 
 
+MAX_WAITING = 20  # the most students waiting in one service's line
+
+
+def queue_full(service_id):
+    """True when a service already has MAX_WAITING students waiting.
+    Locks the service row first, so two students joining at the same moment can't both get in."""
+    lock_service(service_id)
+    waiting = db.session.scalar(
+        db.select(db.func.count()).select_from(Ticket)
+        .filter_by(service_id=service_id, status="waiting"))
+    return waiting >= MAX_WAITING
+
+
 def call_next(service_id):
     """Call the oldest waiting ticket for a service.
 
@@ -186,7 +199,7 @@ def call_next(service_id):
         return None, "busy"
     stmt = (db.select(Ticket)
             .filter_by(service_id=service_id, status="waiting")
-            .order_by(Ticket.created_at, Ticket.id)
+            .order_by(Ticket.is_rush.desc(), Ticket.created_at, Ticket.id)
             .limit(1)
             .with_for_update(skip_locked=True))
     t = db.session.scalars(stmt).first()

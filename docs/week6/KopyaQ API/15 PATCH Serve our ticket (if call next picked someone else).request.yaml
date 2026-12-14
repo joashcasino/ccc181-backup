@@ -1,0 +1,21 @@
+$kind: http-request
+url: "{{base_url}}/api/v1/tickets/{{ticket_id}}"
+method: PATCH
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "status": "served"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("is served now, or was already served", () => pm.expect(pm.response.code).to.be.oneOf([200, 409]));
+      pm.test("ends served", () => {
+        if (pm.response.code === 200) pm.expect(pm.response.json().status).to.eql("served");
+        else pm.expect(pm.response.json().title).to.eql("Cannot go from served to served.");
+      });
+    language: text/javascript
+order: 15000

@@ -17,7 +17,7 @@ from sqlalchemy.exc import IntegrityError
 
 from models import PaperSize, Service, Ticket, User, db
 from queries import (busiest_hours, call_next as call_next_ticket, call_ticket, daily_summary,
-                     left_by_service, queue_position, services_today, waiting_list)
+                     left_by_service, queue_full, queue_position, services_today, waiting_list)
 
 load_dotenv()
 
@@ -129,6 +129,12 @@ def join():
         return render_template("join.html", services=active_services(), form=form, errors=errors,
                                paper=paper_sizes()), 400
 
+    if queue_full(service.id):
+        db.session.rollback()  # releases the service lock
+        flash(f"The {service.name} line is full right now. Please try again in a few minutes.", "warning")
+        return render_template("join.html", services=active_services(), form=form, errors={},
+                               paper=paper_sizes()), 409
+
     # A returning student reuses her account and gets a new ticket
     user = db.session.scalar(db.select(User).filter_by(email=email))
     if user is None:
@@ -212,6 +218,15 @@ def staff_action(ticket_id, action):
         flash(f"Ticket #{t.id} marked {new_status}.", "info")
     return redirect(url_for("staff_dashboard",
                             service_id=request.form.get("service_id", type=int)))
+
+@app.post("/staff/tickets/delete-all")
+def delete_all_tickets():
+    """Delete every ticket (for clearing a test queue). Cannot be undone."""
+    result = db.session.execute(db.delete(Ticket))
+    db.session.commit()
+    flash(f"Deleted {result.rowcount} tickets.", "warning")
+    return redirect(url_for("staff_dashboard"))
+
 
 @app.post("/staff/tickets/<int:ticket_id>/delete")
 def delete_ticket(ticket_id):

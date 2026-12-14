@@ -1,0 +1,23 @@
+$kind: http-request
+url: "{{base_url}}/api/v1/tickets/{{ticket_id}}"
+method: PATCH
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "status": "printing"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("status is 422", () => pm.response.to.have.status(422));
+      pm.test("error is JSON in the one error format", () => {
+        const body = pm.response.json();
+        pm.expect(body.status).to.eql(422);
+        pm.expect(body.title).to.be.a("string");
+      });
+      pm.test("names the status field", () => pm.expect(pm.response.json().errors).to.have.property("status"));
+    language: text/javascript
+order: 17000

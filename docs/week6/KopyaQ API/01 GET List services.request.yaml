@@ -1,0 +1,21 @@
+$kind: http-request
+url: "{{base_url}}/api/v1/services"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("status is 200", () => pm.response.to.have.status(200));
+      pm.test("returns active services, A to Z", () => {
+        const body = pm.response.json();
+        pm.expect(body).to.be.an("array");
+        
+        if (body.length > 0) {
+          const names = body.map(s => s.name);
+          pm.expect(names).to.eql([...names].sort());
+          pm.expect(body[0]).to.have.all.keys("id", "name", "minutes_per_page");
+          const photocopy = body.find(s => s.name === "Photocopy") || body[0];
+          pm.collectionVariables.set("service_id", photocopy.id);
+        }
+      });
+    language: text/javascript
+order: 1000
